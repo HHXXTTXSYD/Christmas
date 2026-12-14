@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: gift
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set password}
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U gift"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  api:
+    build: apps/api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://gift:${POSTGRES_PASSWORD}@db/gift
+      ORIGIN: https://${DOMAIN:?set domain}
+      PRODUCTION: "true"
+      CONTACT: ${CONTACT:?set contact}
+      BUCKET: ${BUCKET:?set bucket}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set access key}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?set secret}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      PAYMENT_MODE: ${PAYMENT_MODE:-off}
+      STORAGE_MB: ${STORAGE_MB:-1024}
+  web:
+    build: apps/web
+  gateway:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    depends_on: [web,api]
+    ports: ["80:80","443:443"]
+volumes:
+  pg:
+  tls:

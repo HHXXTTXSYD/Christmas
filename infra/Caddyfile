@@ -1,0 +1,15 @@
+{$DOMAIN} {
+ header Referrer-Policy no-referrer
+ header X-Content-Type-Options nosniff
+ request_body {
+  max_size 11MiB
+ }
+ handle /api/v1/* {
+  reverse_proxy api:8000 {
+   header_up X-Real-IP {remote_host}
+  }
+ }
+ handle {
+  reverse_proxy web:3000
+ }
+}
